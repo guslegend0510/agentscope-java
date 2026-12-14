@@ -85,6 +85,8 @@ public final class McpExecutor implements Executor {
         this.timeout = Objects.requireNonNull(timeout);
         if (timeout.isNegative() || timeout.isZero())
             throw new IllegalArgumentException("Positive timeout required");
+        if (binding != null && binding.target().has("taskProtocol"))
+            throw incompatible("MCP Tasks require a task client");
         this.binding = binding;
         this.recovery =
                 binding == null

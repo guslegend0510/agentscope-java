@@ -145,6 +145,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -4579,8 +4580,17 @@ class AgentScopeAdapterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"unknown", "write", "read", "deny"})
-    void routedMcpUsesFrozenPermissionsBeforeDispatch(String mode) {
+    @CsvSource({
+        "unknown, false",
+        "write, false",
+        "read, false",
+        "deny, false",
+        "unknown, true",
+        "write, true",
+        "read, true",
+        "deny, true"
+    })
+    void routedMcpUsesFrozenPermissionsBeforeDispatch(String mode, boolean tasks) {
         boolean readOnly = mode.equals("read") || mode.equals("deny");
         var descriptor =
                 DurableJson.value(
@@ -4591,6 +4601,11 @@ class AgentScopeAdapterTest {
                                 mode.equals("unknown")
                                         ? Map.of()
                                         : Map.of("readOnlyHint", readOnly)));
+        var target = new LinkedHashMap<String, Object>();
+        target.put("server", Map.of());
+        target.put("tool", "remote_job");
+        target.put("descriptor", descriptor);
+        if (tasks) target.put("taskProtocol", "2026-07-28");
         var binding =
                 new ToolBinding(
                         "job",
@@ -4604,14 +4619,7 @@ class AgentScopeAdapterTest {
                                         "External",
                                         "parameters",
                                         Map.of("type", "object"))),
-                        DurableJson.value(
-                                Map.of(
-                                        "server",
-                                        Map.of(),
-                                        "tool",
-                                        "remote_job",
-                                        "descriptor",
-                                        descriptor)));
+                        DurableJson.value(target));
         var policy = PermissionContextState.builder();
         if (mode.equals("deny"))
             policy.addDenyRule(
